@@ -37,16 +37,16 @@ public class PenService extends Service {
         // dei posti (tornerebbero tutti "Linux"); publish li ricrea se mancano
         new Thread(() -> { try { LinuxApps.publish(this); } catch (Exception ignored) { } }, "linux-apps").start();
         LinuxKeyboard.enable(this);   // accessibility service: pen button shortcuts (PenButtons), Linux keyboard
-        nm.createNotificationChannel(new NotificationChannel(CH_STATUS, "Pen status",
+        nm.createNotificationChannel(new NotificationChannel(CH_STATUS, ZhLoc.get(this, "Pen status"),
                 NotificationManager.IMPORTANCE_DEFAULT));
-        NotificationChannel mon = new NotificationChannel(CH_MONITOR, "Pen monitor",
+        NotificationChannel mon = new NotificationChannel(CH_MONITOR, ZhLoc.get(this, "Pen monitor"),
                 NotificationManager.IMPORTANCE_MIN);
         mon.setShowBadge(false);
         nm.createNotificationChannel(mon);
         startForeground(ID_MONITOR, new Notification.Builder(this, CH_MONITOR)
-                .setSmallIcon(R.drawable.ic_pen).setContentTitle("Pen monitor")
-                .setContentText("Watching the stylus dock").setOngoing(true).build());
-        nm.createNotificationChannel(new NotificationChannel(CH_CAMERA, "Camera status",
+                .setSmallIcon(R.drawable.ic_pen).setContentTitle(ZhLoc.get(this, "Pen monitor"))
+                .setContentText(ZhLoc.get(this, "Watching the stylus dock")).setOngoing(true).build());
+        nm.createNotificationChannel(new NotificationChannel(CH_CAMERA, ZhLoc.get(this, "Camera status"),
                 NotificationManager.IMPORTANCE_LOW));
         h.post(poll);
         h.post(updates);
@@ -112,8 +112,8 @@ public class PenService extends Service {
             if (s.equals("starting")) {
                 if (!cameraShown) {
                     nm.notify(ID_CAMERA, new Notification.Builder(PenService.this, CH_CAMERA)
-                            .setSmallIcon(R.drawable.ic_info).setContentTitle("Camera starting")
-                            .setContentText("The cameras will be ready in a few seconds")
+                            .setSmallIcon(R.drawable.ic_info).setContentTitle(ZhLoc.get(PenService.this, "Camera starting"))
+                            .setContentText(ZhLoc.get(PenService.this, "The cameras will be ready in a few seconds"))
                             .setOngoing(true).setOnlyAlertOnce(true).build());
                     cameraShown = true;
                 }
@@ -122,8 +122,8 @@ public class PenService extends Service {
                 cameraShown = false;
                 if (s.equals("failed"))
                     nm.notify(ID_CAMERA, new Notification.Builder(PenService.this, CH_CAMERA)
-                            .setSmallIcon(R.drawable.ic_error).setContentTitle("Camera not available")
-                            .setContentText("The cameras could not be started; restart the tablet")
+                            .setSmallIcon(R.drawable.ic_error).setContentTitle(ZhLoc.get(PenService.this, "Camera not available"))
+                            .setContentText(ZhLoc.get(PenService.this, "The cameras could not be started; restart the tablet"))
                             .setAutoCancel(true).build());
             }
             /* every 2 s while starting (or not started yet), for at most 3 minutes after the service starts */
@@ -140,14 +140,14 @@ public class PenService extends Service {
         Notification.Builder b = new Notification.Builder(this, CH_STATUS)
                 .setSmallIcon(R.drawable.ic_pen).setOnlyAlertOnce(true);
         if (docked) {
-            String text = charging ? "Charging · " + level + "%"
-                    : (level > 0 ? "Charged · " + level + "%" : "Connected");
-            b.setContentTitle("Pen attached").setContentText(text).setOngoing(true);
+            String text = charging ? ZhLoc.get(this, "Charging · " + level + "%")
+                    : (level > 0 ? ZhLoc.get(this, "Charged · " + level + "%") : ZhLoc.get(this, "Connected"));
+            b.setContentTitle(ZhLoc.get(this, "Pen attached")).setContentText(text).setOngoing(true);
             if (charging && level > 0) b.setProgress(100, level, false);
             nm.notify(ID_STATUS, b.build());
         } else if (wasDocked) {
-            b.setContentTitle("Pen detached")
-             .setContentText(level > 0 ? "Battery · " + level + "%" : "Pen removed from the dock")
+            b.setContentTitle(ZhLoc.get(this, "Pen detached"))
+             .setContentText(level > 0 ? ZhLoc.get(this, "Battery · " + level + "%") : ZhLoc.get(this, "Pen removed from the dock"))
              .setTimeoutAfter(5000).setAutoCancel(true);
             nm.notify(ID_STATUS, b.build());
         }

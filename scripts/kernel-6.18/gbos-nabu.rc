@@ -1,0 +1,46 @@
+# Googlebook OS su Xiaomi Pad 5 (nabu)
+on early-init
+    # niente chip di sicurezza Google (GSC/TPM)
+    stop android.system.desktop.security.gscd
+
+# Il primo processo che apre /dev/dri/card0 ne diventa il "DRM master": deve essere il composer,
+# altrimenti (minigbm o health HAL prima di lui) i suoi commit danno "Permission denied" e lo
+# schermo resta nero. Avviarlo in anticipo lo fa crashare (avvio "fallito"): invece l'allocatore
+# (rc nostro, disabled) parte solo quando il composer è già in esecuzione.
+# touch: il firmware si carica solo col pannello acceso, quindi a avvio completato
+on property:sys.boot_completed=1
+    exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -a -d /vendor_dlkm/lib/modules nt36523_ts
+    write /proc/sys/kernel/hung_task_panic 0
+
+on property:service.bootanim.exit=1
+    # Keep User 0 login screen in landscape (user_rotation=1) and prevent User 0 auto-brightness drop
+    exec u:r:vendor_qti_init_shell:s0 -- /system/bin/cmd settings put --user 0 system accelerometer_rotation 0
+    exec u:r:vendor_qti_init_shell:s0 -- /system/bin/cmd settings put --user 0 system user_rotation 1
+    exec u:r:vendor_qti_init_shell:s0 -- /system/bin/cmd settings put --user 0 system screen_brightness_mode 0
+
+on property:init.svc.vendor.hwcomposer-3=running
+    start vendor.graphics.allocator
+    start vendor.health-default
+
+on boot
+    # il modem (MPSS) nel DTS di nabu non parte da solo
+    write /sys/class/remoteproc/remoteproc0/state start
+    # USB minimo in stile AOSP (lo stack Qualcomm init.qcom.usb.rc è disattivato: resettava il
+    # gadget come in Ubuntu Touch). Il resto lo fa /system/etc/init/hw/init.usb.configfs.rc.
+    mkdir /config/usb_gadget/g1 0770 shell shell
+    write /config/usb_gadget/g1/idVendor 0x18D1
+    write /config/usb_gadget/g1/idProduct 0x4EE7
+    write /config/usb_gadget/g1/bcdUSB 0x0200
+    mkdir /config/usb_gadget/g1/strings/0x409 0770 shell shell
+    write /config/usb_gadget/g1/strings/0x409/serialnumber ${ro.serialno}
+    write /config/usb_gadget/g1/strings/0x409/manufacturer Xiaomi
+    write /config/usb_gadget/g1/strings/0x409/product "Pad 5 Googlebook OS"
+    mkdir /config/usb_gadget/g1/functions/ffs.adb
+    mkdir /config/usb_gadget/g1/configs/b.1 0770 shell shell
+    mkdir /config/usb_gadget/g1/configs/b.1/strings/0x409 0770 shell shell
+    write /config/usb_gadget/g1/configs/b.1/MaxPower 500
+    mkdir /dev/usb-ffs 0775 shell shell
+    mkdir /dev/usb-ffs/adb 0770 shell shell
+    mount functionfs adb /dev/usb-ffs/adb uid=2000,gid=2000
+    setprop sys.usb.controller a600000.usb
+    setprop sys.usb.configfs 1

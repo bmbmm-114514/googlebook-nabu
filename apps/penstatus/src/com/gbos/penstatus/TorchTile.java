@@ -33,7 +33,7 @@ public class TorchTile extends TileService {
         Tile t = getQsTile();
         if (t == null) return;
         t.setIcon(Icon.createWithResource(this, R.drawable.ic_torch));
-        t.setLabel("Flashlight");
+        t.setLabel(getString(R.string.tile_flashlight));
         t.setState(isOn() ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE);
         t.updateTile();
     }

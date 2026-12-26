@@ -46,7 +46,7 @@ abstract class FlagTile extends TileService {
         boolean on = isOn();
         t.setIcon(Icon.createWithResource(this, icon()));
         t.setLabel(label());
-        t.setSubtitle(on ? "On" : "Off");
+        t.setSubtitle(on ? getString(R.string.setup_on) : getString(R.string.setup_off));
         t.setState(on ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE);
         t.updateTile();
     }

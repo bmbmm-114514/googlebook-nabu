@@ -1,6 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Setup (SetupActivity). Base language: English. Translations in values-it, -es, -fr, -de, -pt. -->
 <resources>
+    <string name="app_device_helper">Device helper</string>
+    <string name="app_system_update">System update</string>
+    <string name="app_tablet_settings">Settings for tablet</string>
+    <string name="app_tablet_settings_summary">Display size, cover lock</string>
+    <string name="tile_rotate">Rotate</string>
+    <string name="tile_auto_rotate">Auto-rotate</string>
+    <string name="tile_auto_brightness">Auto-brightness</string>
+    <string name="tile_flashlight">Flashlight</string>
+    <string name="tile_perm_needed">Permission needed</string>
+    <string name="app_setup">Setup</string>
+    <string name="app_welcome_back">Welcome back</string>
+
     <string name="setup_next">Next</string>
     <string name="setup_back">Back</string>
     <string name="setup_skip">Skip</string>

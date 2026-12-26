@@ -54,10 +54,10 @@ public class SetupActivity extends Activity {
     private static final int BG = 0xFF1B1B1F, CARD = 0xFF26272B, CARD_SEL = 0xFF2E3A52, TEXT = 0xFFE3E3E3,
             TEXT2 = 0xFFC4C7C5, ACCENT = 0xFFA8C7FA, ON_ACCENT = 0xFF062E6F, TRACK = 0xFF3C4043, OUTLINE = 0xFF8E918F;
     private static final int REQ_WIFI = 1, REQ_ACCOUNT = 2, REQ_LOCK = 3;
-    private static final String[] HELLO = {"Welcome", "Benvenuto", "Bienvenido", "Bienvenue", "Willkommen",
-            "Bem-vindo", "欢迎", "ようこそ", "환영합니다", "Добро пожаловать", "Witamy", "Welkom", "Hoş geldiniz"};
+    private static final String[] HELLO = {"欢迎", "Welcome", "Benvenuto", "Bienvenido", "Bienvenue", "Willkommen",
+            "Bem-vindo", "ようこそ", "환영합니다", "Добро пожаловать", "Witamy", "Welkom", "Hoş geldiniz"};
     /** Languages with a translated setup: tag, name in that language. */
-    private static final String[][] LANGS = {{"en-US", "English"}, {"it-IT", "Italiano"}, {"es-ES", "Español"},
+    private static final String[][] LANGS = {{"zh-CN", "简体中文"}, {"en-US", "English"}, {"it-IT", "Italiano"}, {"es-ES", "Español"},
             {"fr-FR", "Français"}, {"de-DE", "Deutsch"}, {"pt-BR", "Português"}};
     /** Pages: 0 welcome, 1 Wi-Fi, 2 account, 3 lock, 4 display, 5 power, 6 Linux, 7 updates, 8 done, 9 welcome back. */
     private static final int[] SETUP_FLOW = {0, 1, 2, 3, 4, 5, 6, 7, 8};

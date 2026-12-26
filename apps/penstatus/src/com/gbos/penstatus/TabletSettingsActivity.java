@@ -633,254 +633,349 @@ public class TabletSettingsActivity extends Activity {
     }
 
     private void linux() {
-        heading("Linux");
-        String ls = readOta("linux_status", "none");
-        boolean running = ls.equals("running");
-        boolean busy = ls.equals("installing") || ls.equals("removing");
-        LinearLayout card = u.column();
-        card.setPadding(u.dp(28), u.dp(26), u.dp(28), u.dp(24));
-        card.setBackground(u.round(running ? Ui.GREEN_C : Ui.S1, 32));
-        LinearLayout top = u.rowLayout();
-        top.addView(u.badge(R.drawable.ic_x_linux, running ? Ui.GREEN : Ui.S3, running ? Ui.GREEN_C : Ui.TEXT2, 56),
-                new LinearLayout.LayoutParams(u.dp(56), u.dp(56)));
-        LinearLayout tx = u.column();
-        tx.addView(u.text(u.t("Linux development environment", "Ambiente di sviluppo Linux"), 22,
-                running ? Ui.ON_GREEN_C : Ui.TEXT, 600));
-        String lsText = running ? u.t("Debian is running.", "Debian è in esecuzione.")
-                : ls.equals("ready") ? u.t("Debian is installed. It starts when you open the Terminal or a Linux app.",
-                        "Debian è installato. Parte quando apri il Terminale o un'app Linux.")
-                : ls.equals("installing") ? u.t("Debian is being installed…", "Installazione di Debian in corso…")
-                : ls.equals("removing") ? u.t("Linux is being removed…", "Rimozione di Linux in corso…")
-                : ls.startsWith("error") ? u.t("Setting up Linux failed. Reinstall it, or open the Terminal to try again.",
-                        "L'installazione di Linux non è riuscita. Reinstallalo, o apri il Terminale per riprovare.")
-                : u.t("Debian Linux with a terminal, developer tools and Flathub apps, next to Android.",
-                        "Debian Linux con terminale, strumenti di sviluppo e app di Flathub, accanto ad Android.");
-        TextView lsv = u.text(lsText, 16, running ? Ui.ON_GREEN_C : Ui.TEXT3, 430);
-        tx.addView(lsv, u.top(4));
-        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, -2, 1);
-        tp.leftMargin = u.dp(20);
-        top.addView(tx, tp);
-        card.addView(top);
+        boolean zh = ZhLoc.isZh(this);
+        final int userId = DroidspacesBridge.currentUserId();
+        heading(zh ? "Linux 开发环境 (Droidspaces + Anland 6)" : "Linux (Droidspaces + Anland 6)");
+        LinearLayout box = u.column();
+        TextView loading = u.text(zh ? "正在查询 Droidspaces 容器与挂载配置…" : "Checking Droidspaces containers…",
+                16, Ui.TEXT3, 430);
+        box.addView(loading, u.top(12));
+        content.addView(box, u.top(8));
 
-        if (busy) {
-            // avanzamento dal vivo: fase · percentuale, barra, ultime righe del registro (ogni secondo)
-            TextView phase = u.text("", 16, Ui.TEXT, 500);
-            card.addView(phase, u.top(20));
-            FrameLayout track = new FrameLayout(this);
-            track.setBackground(u.round(Ui.S3, 6));
-            View fill = new View(this);
-            fill.setBackground(u.round(Ui.BLUE, 6));
-            track.addView(fill, new FrameLayout.LayoutParams(0, -1));
-            card.addView(track, new LinearLayout.LayoutParams(-1, u.dp(8)) {{ topMargin = u.dp(10); }});
-            TextView log = logBox(card, linuxLog(12));
-            Runnable tick = new Runnable() {
-                @Override public void run() {
-                    if (!section.equals("linux") || isFinishing()) return;
-                    String st = readOta("linux_status", "none");
-                    if (!st.equals("installing") && !st.equals("removing")) {
-                        // reinstallazione senza archivio: tolto Linux, il Terminale lo riscarica e lo installa
-                        if (st.equals("none") && getSharedPreferences("linux", MODE_PRIVATE).getBoolean("reinstall", false)) {
-                            getSharedPreferences("linux", MODE_PRIVATE).edit().putBoolean("reinstall", false).apply();
-                            startActivity(new Intent().setClassName(TabletSettingsActivity.this,
-                                    "com.gbos.penstatus.LinuxActivity").putExtra("auto_setup", true));
+        new Thread(() -> {
+            DroidspacesBridge.Status st = DroidspacesBridge.queryStatus();
+            boolean dsInstalled = DroidspacesBridge.isPackageInstalled(this, DroidspacesBridge.PKG_DROIDSPACES);
+            boolean anlandShellInstalled = DroidspacesBridge.isPackageInstalled(this, DroidspacesBridge.PKG_ANLAND_SHELL);
+            if (st.rootOk && st.backendInstalled && !st.containers.isEmpty()) {
+                DroidspacesBridge.applyAutoTemplateIfNew(this, st.containers);
+                AnlandSlotSync.syncNow(this, false);
+            }
+            java.util.Map<String, DroidspacesBridge.ContainerMounts> mountMap = new java.util.LinkedHashMap<>();
+            if (st.rootOk && st.backendInstalled) {
+                for (DroidspacesBridge.Container c : st.containers) {
+                    mountMap.put(c.name, DroidspacesBridge.readContainerMounts(c.name));
+                }
+            }
+            h.post(() -> {
+                if (!section.equals("linux") || isFinishing()) return;
+                box.removeAllViews();
+
+                int runningCnt = 0;
+                for (DroidspacesBridge.Container c : st.containers) if (c.running) runningCnt++;
+                boolean active = st.daemonRunning || runningCnt > 0;
+
+                LinearLayout card = u.column();
+                card.setPadding(u.dp(28), u.dp(26), u.dp(28), u.dp(24));
+                card.setBackground(u.round(active ? Ui.GREEN_C : Ui.S1, 32));
+                LinearLayout top = u.rowLayout();
+                top.addView(u.badge(R.drawable.ic_x_linux, active ? Ui.GREEN : Ui.S3, active ? Ui.GREEN_C : Ui.TEXT2, 56),
+                        new LinearLayout.LayoutParams(u.dp(56), u.dp(56)));
+                LinearLayout tx = u.column();
+                tx.addView(u.text(zh ? "Droidspaces · Anland 6 桌面容器" : "Droidspaces · Anland 6 Desktop", 22,
+                        active ? Ui.ON_GREEN_C : Ui.TEXT, 600));
+
+                String sub;
+                if (!st.rootOk) {
+                    sub = zh ? "尚未授予「设备助手」Root 权限。请在 BakaSU 中允许 Root 后刷新，即可管理容器、双向文件共享与桌面窗口。"
+                             : "Grant Root to Device helper in BakaSU to manage containers, file sharing, and desktop windows.";
+                } else if (!st.backendInstalled) {
+                    sub = zh ? "尚未检测到 Droidspaces 后端，请先打开 Droidspaces 应用完成后端初始化。"
+                             : "Droidspaces backend not installed. Open Droidspaces app to initialize.";
+                } else {
+                    String ver = st.version.isEmpty() ? "" : " " + st.version;
+                    sub = zh ? ("后端" + ver + (st.daemonRunning ? " · 运行中" : " · 未运行")
+                            + " · 共 " + st.containers.size() + " 个容器（" + runningCnt + " 个运行中）· 当前桌面 User " + userId)
+                             : ("Backend" + ver + (st.daemonRunning ? " · Running" : " · Stopped")
+                            + " · " + st.containers.size() + " containers (" + runningCnt + " running) · User " + userId);
+                }
+                tx.addView(u.text(sub, 16, active ? Ui.ON_GREEN_C : Ui.TEXT3, 430), u.top(4));
+                LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, -2, 1);
+                tp.leftMargin = u.dp(20);
+                top.addView(tx, tp);
+                card.addView(top);
+
+                HorizontalScrollView btnScroll = new HorizontalScrollView(this);
+                btnScroll.setHorizontalScrollBarEnabled(false);
+                LinearLayout btns = u.rowLayout();
+                btns.setGravity(Gravity.CENTER_VERTICAL);
+                btns.addView(u.button(zh ? "刷新" : "Refresh", Ui.TEXTB, 46, () -> showSection("linux", false)));
+
+                if (!st.rootOk) {
+                    Ui.Btn bsu = u.button(zh ? "打开 BakaSU 授权" : "Open BakaSU", Ui.TONAL, 46, () -> {
+                        if (!DroidspacesBridge.launchApp(this, DroidspacesBridge.PKG_BAKASU))
+                            Toast.makeText(this, zh ? "未安装 BakaSU 管理器" : "BakaSU not installed", Toast.LENGTH_SHORT).show();
+                    });
+                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+                    lp.leftMargin = u.dp(8);
+                    btns.addView(bsu, lp);
+                }
+                if (anlandShellInstalled) {
+                    Ui.Btn appGridBtn = u.button(zh ? "Linux 应用网格" : "Linux Apps", Ui.FILLED, 46, () -> {
+                        if (!DroidspacesBridge.launchApp(this, DroidspacesBridge.PKG_ANLAND_SHELL))
+                            Toast.makeText(this, zh ? "无法启动 Anland Shell" : "Failed to open Anland Shell", Toast.LENGTH_SHORT).show();
+                    });
+                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+                    lp.leftMargin = u.dp(8);
+                    btns.addView(appGridBtn, lp);
+                }
+                Ui.Btn filesBtn = u.button(zh ? "容器文件" : "Container Files", Ui.TONAL, 46, () -> {
+                    if (!DroidspacesBridge.openLinuxFilesRoot(this))
+                        Toast.makeText(this, zh ? "请在系统「文件」App 左侧栏点击「Linux 容器文件」" : "Open 'Linux Containers' in Files app", Toast.LENGTH_LONG).show();
+                });
+                LinearLayout.LayoutParams lpF = new LinearLayout.LayoutParams(-2, -2);
+                lpF.leftMargin = u.dp(8);
+                btns.addView(filesBtn, lpF);
+
+                if (dsInstalled) {
+                    Ui.Btn dsBtn = u.button("Droidspaces", Ui.TONAL, 46, () ->
+                            DroidspacesBridge.launchApp(this, DroidspacesBridge.PKG_DROIDSPACES));
+                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+                    lp.leftMargin = u.dp(8);
+                    btns.addView(dsBtn, lp);
+                }
+                Ui.Btn syncBtn = u.button(zh ? "同步应用图标" : "Sync Icons", Ui.TONAL, 46, () -> {
+                    Toast.makeText(this, zh ? "正在扫描容器 .desktop 自动同步标题栏图标…" : "Syncing container app icons…", Toast.LENGTH_SHORT).show();
+                    new Thread(() -> {
+                        int n = AnlandSlotSync.syncNow(this, true);
+                        h.post(() -> Toast.makeText(this, zh
+                                ? ("已自动同步 " + n + " 个 Linux 应用图标与窗口标题")
+                                : ("Synced " + n + " Linux app icons"), Toast.LENGTH_SHORT).show());
+                    }).start();
+                });
+                LinearLayout.LayoutParams lpS = new LinearLayout.LayoutParams(-2, -2);
+                lpS.leftMargin = u.dp(8);
+                btns.addView(syncBtn, lpS);
+
+                Ui.Btn termBtn = u.button(zh ? "打开终端" : "Terminal", Ui.TONAL, 46, () ->
+                        startActivity(new Intent().setClassName(this, "com.gbos.penstatus.LinuxActivity")));
+                LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(-2, -2);
+                lp2.leftMargin = u.dp(8);
+                btns.addView(termBtn, lp2);
+                btnScroll.addView(btns);
+                card.addView(btnScroll, u.top(18));
+                box.addView(card, u.top(8));
+
+                if (st.rootOk && st.backendInstalled) {
+                    // Global auto-template setting
+                    TextView th = u.text(zh ? "双向文件共享与自动挂载模板" : "Bidirectional Storage & Auto-Mount", 16, Ui.TEXT3, 550);
+                    box.addView(th, u.top(24));
+                    LinearLayout tplGroup = u.group();
+                    tplGroup.addView(u.switchRow(
+                            zh ? "新容器自动套用默认挂载模板" : "Auto-apply mounts to new containers",
+                            zh ? ("自动识别当前桌面用户 (User " + userId + ") 与容器名，为新容器注入 Anland 窗口 (/run/anland + GPU)、平板存储 (/mnt/android) 与应用私有目录 (/mnt/android-apps:ro)")
+                               : ("Auto-injects Anland (/run/anland + GPU), /data/media/" + userId + " -> /mnt/android, and /data/user/" + userId + " -> /mnt/android-apps:ro"),
+                            DroidspacesBridge.isAutoTemplateEnabled(this),
+                            on -> { DroidspacesBridge.setAutoTemplateEnabled(this, on); return true; }));
+                    tplGroup.addView(u.row(
+                            zh ? "系统「文件」App 侧边栏直通" : "Android Files sidebar integration",
+                            zh ? "打开系统「文件」App，左侧栏可直接进入「Linux 容器文件」全盘读写，无需 SFTP、不破坏权限、不扫描进相册。"
+                               : "Browse and edit running containers directly from Android Files sidebar ('Linux Containers').",
+                            u.chip(zh ? "SAF 已内置" : "SAF Ready", Ui.GREEN_C, Ui.ON_GREEN_C)));
+                    u.regroup(tplGroup);
+                    box.addView(tplGroup, u.top(10));
+
+                    TextView ch = u.text(zh ? "容器列表与独立挂载开关" : "Containers & Mount Toggles", 16, Ui.TEXT3, 550);
+                    box.addView(ch, u.top(24));
+                    if (st.containers.isEmpty()) {
+                        LinearLayout g = u.group();
+                        g.addView(u.row(
+                                zh ? "暂无 Linux 容器" : "No containers yet",
+                                zh ? "请点击上方「Droidspaces」创建或导入容器；也可以直接点「打开终端」使用本机 Root Shell。"
+                                   : "Create or import a container in Droidspaces, or open Terminal for host root shell.",
+                                null));
+                        u.regroup(g);
+                        box.addView(g, u.top(10));
+                    } else {
+                        for (DroidspacesBridge.Container c : st.containers) {
+                            final DroidspacesBridge.ContainerMounts cm = mountMap.getOrDefault(c.name, new DroidspacesBridge.ContainerMounts());
+                            LinearLayout g = u.group();
+
+                            LinearLayout actRow = u.rowLayout();
+                            actRow.setGravity(Gravity.CENTER_VERTICAL);
+                            Ui.Btn toggle = u.button(c.running ? (zh ? "停止" : "Stop") : (zh ? "启动" : "Start"),
+                                    Ui.TONAL, 42, null);
+                            toggle.setOnClickListener(v -> {
+                                toggle.setEnabled(false);
+                                toggle.setText(c.running ? (zh ? "停止中…" : "Stopping…") : (zh ? "启动中…" : "Starting…"));
+                                new Thread(() -> {
+                                    boolean ok = c.running
+                                            ? DroidspacesBridge.stopContainer(c.name)
+                                            : DroidspacesBridge.startContainer(c.name);
+                                    h.post(() -> {
+                                        if (!ok) Toast.makeText(this, zh ? "操作失败" : "Failed", Toast.LENGTH_SHORT).show();
+                                        showSection("linux", false);
+                                    });
+                                }).start();
+                            });
+                            actRow.addView(toggle);
+
+                            if (c.running) {
+                                Ui.Btn restartBtn = u.button(zh ? "重启生效" : "Restart", Ui.TONAL, 42, null);
+                                restartBtn.setOnClickListener(v -> {
+                                    restartBtn.setEnabled(false);
+                                    restartBtn.setText(zh ? "重启中…" : "Restarting…");
+                                    new Thread(() -> {
+                                        boolean ok = DroidspacesBridge.restartContainer(c.name);
+                                        h.post(() -> {
+                                            Toast.makeText(this, ok
+                                                    ? (zh ? "容器已重启，新挂载已生效" : "Container restarted")
+                                                    : (zh ? "重启失败" : "Restart failed"), Toast.LENGTH_SHORT).show();
+                                            showSection("linux", false);
+                                        });
+                                    }).start();
+                                });
+                                LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-2, -2);
+                                rp.leftMargin = u.dp(6);
+                                actRow.addView(restartBtn, rp);
+                            }
+
+                            Ui.Btn conn = u.button(zh ? "终端" : "Terminal", Ui.FILLED, 42, () ->
+                                    startActivity(new Intent()
+                                            .setClassName(this, "com.gbos.penstatus.LinuxActivity")
+                                            .putExtra("container", c.name)));
+                            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-2, -2);
+                            cp.leftMargin = u.dp(6);
+                            actRow.addView(conn, cp);
+
+                            String cDesc = c.running
+                                    ? (zh ? "运行中" : "Running")
+                                      + (c.pid > 0 ? " · PID " + c.pid : "")
+                                      + (c.ip != null && !c.ip.isEmpty() ? " · " + c.ip : "")
+                                    : (zh ? "已停止（连接终端时将自动启动）" : "Stopped (auto-starts when connected)");
+                            g.addView(u.row(c.name, cDesc, actRow));
+
+                            // Toggle 1: Anland 6 + GPU
+                            g.addView(u.switchRow(
+                                    zh ? "Anland 6 独立窗口 + 主线 GPU 加速" : "Anland 6 Desktop Windows + GPU",
+                                    zh ? "挂载 /data/local/tmp/awl → /run/anland 并透传 /dev/dri/renderD128（修改后点「重启生效」）"
+                                       : "Bind-mounts /run/anland and enables /dev/dri/renderD128 GPU access",
+                                    cm.anlandMount && cm.gpuMode,
+                                    on -> { saveMountAsync(c.name, cm, userId, () -> { cm.anlandMount = on; cm.gpuMode = on; }, zh); return true; }));
+
+                            // Toggle 2: Android user storage (/mnt/android)
+                            g.addView(u.switchRow(
+                                    zh ? "挂载平板存储 → /mnt/android（读写）" : "Mount Tablet Storage -> /mnt/android (RW)",
+                                    zh ? ("绑定 /data/media/" + userId + " → /mnt/android，可与平板「下载/文档/Android/data」实时双向同步")
+                                       : ("Binds /data/media/" + userId + " -> /mnt/android (real-time bidirectional sync)"),
+                                    cm.storageMount,
+                                    on -> { saveMountAsync(c.name, cm, userId, () -> cm.storageMount = on, zh); return true; }));
+
+                            // Toggle 3: Android app private data (/mnt/android-apps)
+                            LinearLayout appsEnd = u.rowLayout();
+                            appsEnd.setGravity(Gravity.CENTER_VERTICAL);
+                            if (cm.appsMount) {
+                                Ui.Btn modeBtn = u.button(cm.appsMountRw ? (zh ? "读写 RW" : "RW") : (zh ? "只读 :ro" : "RO"),
+                                        cm.appsMountRw ? Ui.FILLED : Ui.TONAL, 38, () ->
+                                                saveMountAsync(c.name, cm, userId, () -> cm.appsMountRw = !cm.appsMountRw, zh));
+                                appsEnd.addView(modeBtn);
+                                if (cm.appsMountRw) {
+                                    Ui.Btn fixSe = u.button(zh ? "修复标签" : "restorecon", Ui.TEXTB, 38, () -> {
+                                        Toast.makeText(this, zh ? "正在执行 restorecon 修复 SELinux 标签…" : "Running restorecon…", Toast.LENGTH_SHORT).show();
+                                        new Thread(() -> {
+                                            boolean ok = DroidspacesBridge.restoreconApps(userId);
+                                            h.post(() -> Toast.makeText(this, ok
+                                                    ? (zh ? "SELinux 标签修复完成" : "restorecon done")
+                                                    : (zh ? "修复失败" : "restorecon failed"), Toast.LENGTH_SHORT).show());
+                                        }).start();
+                                    });
+                                    LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(-2, -2);
+                                    fp.leftMargin = u.dp(4);
+                                    appsEnd.addView(fixSe, fp);
+                                }
+                            }
+                            Ui.XSwitch appsSw = u.xswitch(cm.appsMount, on -> {
+                                    saveMountAsync(c.name, cm, userId, () -> { cm.appsMount = on; if (!on) cm.appsMountRw = false; }, zh);
+                                    return true;
+                            });
+                            LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-2, -2);
+                            sp.leftMargin = u.dp(8);
+                            appsEnd.addView(appsSw, sp);
+                            g.addView(u.row(
+                                    zh ? "挂载应用私有目录 → /mnt/android-apps" : "Mount App Private Data -> /mnt/android-apps",
+                                    zh ? ("绑定 /data/user/" + userId + "，方便抓包/拆库分析；默认只读 (:ro) 防误改，需要写回时可切读写并点「修复标签」")
+                                       : ("Binds /data/user/" + userId + " (read-only by default for safe inspection)"),
+                                    appsEnd));
+
+                            // Toggle 4: Visible in Android Files sidebar
+                            g.addView(u.switchRow(
+                                    zh ? "在系统「文件」侧边栏显示" : "Show in Android Files sidebar",
+                                    zh ? "在「Linux 容器文件」盘符下暴露此容器的 /home 与根目录 /"
+                                       : "Expose /home and / of this container under 'Linux Containers' in Files app",
+                                    DroidspacesBridge.isFilesVisible(this, c.name),
+                                    on -> { DroidspacesBridge.setFilesVisible(this, c.name, on); return true; }));
+
+                            u.regroup(g);
+                            box.addView(g, u.top(12));
                         }
-                        showSection(section, false);
-                        return;
                     }
-                    Object[] p = LinuxProgress.read(TabletSettingsActivity.this);
-                    int pct = (Integer) p[0];
-                    boolean removing = st.equals("removing");
-                    phase.setText(removing ? u.t("Removing Linux", "Rimozione di Linux")
-                            : p[1] + (pct >= 0 ? " · " + pct + "%" : ""));
-                    int w = track.getWidth();
-                    FrameLayout.LayoutParams fp = (FrameLayout.LayoutParams) fill.getLayoutParams();
-                    fp.width = removing ? w : (int) (w * Math.max(0, pct) / 100f);
-                    fill.setLayoutParams(fp);
-                    fill.setAlpha(removing ? 0.45f : 1f);
-                    String l = linuxLog(12);
-                    if (!l.contentEquals(log.getText())) log.setText(l);
-                    h.postDelayed(this, 1000);
                 }
-            };
-            h.post(tick);
-            content.addView(card, u.top(14));
-            return;
-        }
+            });
+        }).start();
+    }
 
-        // conferme (una alla volta) per Rimuovi e Reinstalla
-        TextView confirm = u.text("", 17, Ui.TEXT, 500);
-        confirm.setVisibility(View.GONE);
-        card.addView(confirm, u.top(16));
-        // registro dell'ultima operazione (installazione, reinstallazione, rimozione), a richiesta
-        String last = linuxLog(40);
-        TextView log = null;
-        if (!last.isEmpty()) {
-            log = logBox(card, last);
-            log.setVisibility(View.GONE);
-        }
-        final TextView logF = log;
-        LinearLayout btns = u.rowLayout();
-        btns.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
-        Ui.Btn logBtn = u.button(u.t("Log", "Log"), Ui.TEXTB, 48, null);
-        Ui.Btn remove = u.button(u.t("Remove", "Rimuovi"), Ui.TEXTB, 48, null);
-        Ui.Btn reinstall = u.button(u.t("Reinstall", "Reinstalla"), Ui.TEXTB, 48, null);
-        Ui.Btn stop = u.button(u.t("Stop", "Ferma"), Ui.TONAL, 48, null);
-        Ui.Btn open = u.button(ls.equals("none") ? u.t("Set up", "Configura") : u.t("Open Terminal", "Apri il Terminale"),
-                Ui.FILLED, 48, () -> startActivity(new Intent().setClassName(this, "com.gbos.penstatus.LinuxActivity")));
-        logBtn.setOnClickListener(v -> {
-            if (logF == null) return;
-            boolean show = logF.getVisibility() == View.GONE;
-            logF.setVisibility(show ? View.VISIBLE : View.GONE);
-            if (show) u.springIn(logF, 0);
-        });
-        stop.setOnClickListener(v -> {
-            if (request("linux_cmd", "stop")) { lsv.setText(u.t("Stopping Debian…", "Arresto di Debian…")); stop.setVisibility(View.GONE); }
-        });
-        final String[] pending = {""};
-        remove.setOnClickListener(v -> {
-            if (!pending[0].equals("remove")) {
-                pending[0] = "remove";
-                confirm.setText(u.t("Remove Linux and all the files in it? Your Download folder is not touched.",
-                        "Rimuovere Linux e tutti i file al suo interno? La cartella Download non viene toccata."));
-                confirm.setVisibility(View.VISIBLE);
-                u.springIn(confirm, 0);
-                remove.setText(u.t("Yes, remove", "Sì, rimuovi"));
-                reinstall.setText(u.t("Reinstall", "Reinstalla"));
-            } else if (remove.isEnabled() && request("linux_cmd", "remove")) {
-                remove.setEnabled(false); reinstall.setEnabled(false);   // un solo tocco: niente richieste doppie
-                getSharedPreferences("linux", MODE_PRIVATE).edit().putBoolean("reinstall", false).apply();
-                h.postDelayed(() -> showSection(section, false), 1500);
-                confirm.setVisibility(View.GONE);
-                lsv.setText(u.t("Removing Linux…", "Rimozione di Linux…"));
-            }
-        });
-        reinstall.setOnClickListener(v -> {
-            if (!pending[0].equals("reinstall")) {
-                pending[0] = "reinstall";
-                confirm.setText(u.t("Reinstall Linux from scratch? Everything inside Linux is deleted (apps, settings, "
-                                + "files in the Linux home) and a clean Debian is set up. Your Download folder is not touched.",
-                        "Reinstallare Linux da capo? Tutto ciò che è in Linux viene cancellato (app, impostazioni, file "
-                                + "nella home di Linux) e viene installato un Debian pulito. La cartella Download non viene toccata."));
-                confirm.setVisibility(View.VISIBLE);
-                u.springIn(confirm, 0);
-                reinstall.setText(u.t("Yes, reinstall", "Sì, reinstalla"));
-                remove.setText(u.t("Remove", "Rimuovi"));
-            } else if (reinstall.isEnabled()) {
-                reinstall.setEnabled(false); remove.setEnabled(false);   // un solo tocco: niente richieste doppie
-                // con l'archivio già scaricato: rimozione + installazione in un passo (gbos-linux reinstall);
-                // senza: rimozione, poi il Terminale lo riscarica (ripresa nel tick dello stato "removing")
-                boolean ok = linuxArchive() ? request("linux_cmd", "reinstall") : request("linux_cmd", "remove");
-                if (ok) {
-                    getSharedPreferences("linux", MODE_PRIVATE).edit().putBoolean("reinstall", !linuxArchive()).apply();
-                    confirm.setVisibility(View.GONE);
-                    lsv.setText(u.t("Reinstalling Linux…", "Reinstallazione di Linux…"));
-                    h.postDelayed(() -> showSection(section, false), 1500);
-                }
-            }
-        });
-        if (!running) stop.setVisibility(View.GONE);
-        if (ls.equals("none")) { remove.setVisibility(View.GONE); reinstall.setVisibility(View.GONE); }
-        if (logF == null) logBtn.setVisibility(View.GONE);
-        btns.addView(logBtn);
-        for (View b : new View[]{remove, reinstall, stop, open}) {
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-            lp.leftMargin = u.dp(8);
-            btns.addView(b, lp);
-        }
-        card.addView(btns, u.top(18));
-        content.addView(card, u.top(14));
-        if (running || ls.equals("ready")) storeRow();
+    private void saveMountAsync(String name, DroidspacesBridge.ContainerMounts cm, int userId,
+                                Runnable mutate, boolean zh) {
+        mutate.run();
+        new Thread(() -> {
+            boolean ok = DroidspacesBridge.saveContainerMounts(name, cm, userId);
+            h.post(() -> {
+                Toast.makeText(this, ok
+                        ? (zh ? "已写入 " + name + " 配置，点击「重启生效」即可应用" : "Saved to " + name + "; tap Restart to apply")
+                        : (zh ? "写入配置失败" : "Failed to save config"), Toast.LENGTH_SHORT).show();
+                showSection("linux", false);
+            });
+        }).start();
     }
 
     private final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
 
-    /** App store (GNOME Software with Flathub) after the setup: gbos-linux "store" (linux_cmd), state in linux_store_status. */
-    private void storeRow() {
-        boolean installed = storeInstalled();
-        String st = readOta("linux_store_status", "");
-        boolean busy = st.equals("installing") && !installed && systemHasStore();
-        LinearLayout g = addGroup();
-        View end;
-        if (installed) end = u.chip(u.t("Installed", "Installato"), Ui.GREEN_C, Ui.ON_GREEN_C);
-        else if (busy) {
-            Ui.WavyRing r = new Ui.WavyRing(this, 4);
-            r.setIndeterminate(true);
-            r.setMinimumWidth(u.dp(48));
-            r.setMinimumHeight(u.dp(48));
-            end = r;
-        } else if (!systemHasStore()) end = null;
-        else end = u.button(u.t("Install", "Installa"), Ui.FILLED, 48, () -> {
-            if (LinuxApps.installStore(this)) showSection(section, false);
-        });
-        String desc = installed ? u.t("GNOME Software with Flathub: find it in your app list as Software.",
-                "GNOME Software con Flathub: lo trovi nell'elenco delle app come Software.")
-                : busy ? u.t("Installing… it takes a few minutes. You can keep using the tablet.",
-                        "Installazione in corso… ci vuole qualche minuto. Puoi continuare a usare il tablet.")
-                : st.equals("error") ? u.t("The installation didn't work: check the internet connection and try again.",
-                        "L'installazione non è riuscita: controlla la connessione e riprova.")
-                : !systemHasStore() ? u.t("Needs a newer Googlebook OS: update from System update.",
-                        "Richiede un Googlebook OS più recente: aggiorna da Aggiornamento di sistema.")
-                : u.t("GNOME Software with Flathub, to find and install thousands of Linux apps.",
-                        "GNOME Software con Flathub, per cercare e installare migliaia di app Linux.");
-        g.addView(u.row(u.t("Linux app store", "App store Linux"), desc, end));
-        u.regroup(g);
-        if (busy) h.postDelayed(() -> { if (section.equals("linux") && !isFinishing()) showSection(section, false); }, 4000);
-    }
-
-    private boolean systemHasStore() { return LinuxApps.systemHasStore(this); }
-
-    private boolean storeInstalled() { return LinuxApps.storeInstalled(this); }
-
-    private void writeOta(String name, String value) {
+    private String kernelRelease() {
         try {
-            File d = new File(getExternalFilesDir(null), "ota");
-            d.mkdirs();
-            try (FileOutputStream o = new FileOutputStream(new File(d, name))) { o.write(value.getBytes("UTF-8")); }
-        } catch (Exception ignored) { }
+            return android.system.Os.uname().release;
+        } catch (Exception e) {
+            return System.getProperty("os.version", "6.18.39");
+        }
     }
 
     // ---------------------------------------------------------------- system
-    static final String KSU_VERSION = "v3.4.2";
-    static final String KSU_MANAGER = "https://github.com/KernelSU-Next/KernelSU-Next/releases/tag/" + KSU_VERSION;
-
     private void system() {
+        boolean zh = ZhLoc.isZh(this);
         heading(u.t("System", "Sistema"));
         LinearLayout g = addGroup();
-        Ui.Btn upd = u.button(u.t("Open", "Apri"), Ui.TONAL, 48,
-                () -> startActivity(new Intent(this, MainActivity.class)));
-        g.addView(u.row(u.t("System update", "Aggiornamento di sistema"), "Googlebook OS " + UpdateChecker.installedVersion()
-                + " · " + UpdateChecker.channelName(UpdateChecker.channel(this)), upd));
+        g.addView(u.row(
+                zh ? "系统版本" : "OS Version",
+                zh ? "Googlebook OS " + UpdateChecker.installedVersion() + " · 6.18.39 定制移植版"
+                   : "Googlebook OS " + UpdateChecker.installedVersion() + " · Linux 6.18.39 Custom Port",
+                u.chip("6.18.39", Ui.BLUE_C, Ui.ON_BLUE_C)));
+        g.addView(u.row(zh ? "Linux 内核" : "Kernel", kernelRelease(), null));
         String patch = sysprop("ro.build.version.security_patch");
         g.addView(u.row(u.t("Android security update", "Aggiornamento di sicurezza Android"), patch, null));
-        g.addView(u.row(u.t("Device", "Dispositivo"), "Xiaomi Pad 5 (nabu) · Snapdragon 860", null));
+        g.addView(u.row(u.t("Device", "Dispositivo"),
+                zh ? "Xiaomi Pad 5 (nabu) · 骁龙 860 · 12GB + 512GB" : "Xiaomi Pad 5 (nabu) · Snapdragon 860 · 12GB + 512GB",
+                null));
         u.regroup(g);
 
-        // optional root (KernelSU Next): gbos-ota writes the root image to the boot partition (root_cmd / root_status)
-        String rs = readOta("root_status", "unavailable");
-        if (rs.equals("unavailable")) return;
-        heading("Root");
+        heading(zh ? "Root 与容器环境" : "Root & Containers");
         LinearLayout r = addGroup();
-        boolean want = rs.equals("on") || (rs.equals("reboot") && readOta("root_want", "").equals("on"));
-        String sub = rs.equals("reboot") ? u.t("Restart the tablet to apply the change.", "Riavvia il tablet per applicare la modifica.")
-                : rs.equals("error") ? u.t("The change could not be applied.", "Non è stato possibile applicare la modifica.")
-                : u.t("KernelSU Next. Install the KernelSU Next Manager app below to manage root access. Some apps (banking, Google Wallet) may stop working.",
-                      "KernelSU Next. Installa qui sotto l'app KernelSU Next Manager per gestire i permessi di root. Alcune app (banche, Google Wallet) potrebbero smettere di funzionare.");
-        r.addView(u.switchRow(u.t("Root access", "Accesso root"), sub, want, on -> {
-            request("root_want", on ? "on" : "off");
-            boolean ok = request("root_cmd", on ? "on" : "off");
-            if (ok) Toast.makeText(this, u.t("Restart the tablet to apply", "Riavvia il tablet per applicare"), Toast.LENGTH_LONG).show();
-            return ok;
-        }));
-        // the manager must match the KernelSU Next version built into the root image (KSU_MANAGER below)
-        Ui.Btn mg = u.button(u.t("Download", "Scarica"), Ui.TONAL, 48, () -> {
-            try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(KSU_MANAGER))); } catch (Exception ignored) {}
-        });
-        r.addView(u.row("KernelSU Next Manager", u.t("Version " + KSU_VERSION + " (official, from GitHub)",
-                "Versione " + KSU_VERSION + " (ufficiale, da GitHub)"), mg));
-        if (rs.equals("reboot")) {
-            Ui.Btn rb = u.button(u.t("Restart now", "Riavvia ora"), Ui.FILLED, 48, () -> request("reboot_now", "1"));
-            r.addView(u.row(u.t("Restart required", "Riavvio necessario"), "", rb));
-        }
+        boolean hasBaka = DroidspacesBridge.isPackageInstalled(this, DroidspacesBridge.PKG_BAKASU);
+        View bakaBtn = hasBaka
+                ? u.button(zh ? "打开" : "Open", Ui.FILLED, 48, () -> DroidspacesBridge.launchApp(this, DroidspacesBridge.PKG_BAKASU))
+                : u.chip(zh ? "未安装" : "Not installed", Ui.S3, Ui.TEXT2);
+        r.addView(u.row(
+                zh ? "BakaSU Root 管理器 (LKM)" : "BakaSU Manager (LKM)",
+                zh ? "内核已采用纯净 6.18.39 + LKM 动态加载模式，点击打开管理器控制应用 Root 权限与模块。"
+                   : "Clean 6.18.39 kernel with LKM Root. Open manager to control root access and modules.",
+                bakaBtn));
+
+        boolean hasDs = DroidspacesBridge.isPackageInstalled(this, DroidspacesBridge.PKG_DROIDSPACES);
+        View dsBtn = hasDs
+                ? u.button(zh ? "打开" : "Open", Ui.TONAL, 48, () -> DroidspacesBridge.launchApp(this, DroidspacesBridge.PKG_DROIDSPACES))
+                : u.chip(zh ? "未安装" : "Not installed", Ui.S3, Ui.TEXT2);
+        r.addView(u.row(
+                zh ? "Droidspaces Linux 容器" : "Droidspaces Containers",
+                zh ? "已完整开启 36/36 内核容器特性，可在「Linux」页面或内置终端直接连接任意容器。"
+                   : "All 36/36 kernel container features enabled. Connect from the Linux tab or Terminal.",
+                dsBtn));
         u.regroup(r);
     }
 

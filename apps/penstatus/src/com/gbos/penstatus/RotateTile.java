@@ -18,8 +18,8 @@ public class RotateTile extends TileService {
         Tile t = getQsTile();
         if (t == null) return;
         t.setIcon(Icon.createWithResource(this, R.drawable.ic_rotate));
-        t.setLabel("Rotate");
-        t.setSubtitle(Settings_canWrite() ? Rotation.name(Rotation.get(this)) : "Permission needed");
+        t.setLabel(getString(R.string.tile_rotate));
+        t.setSubtitle(Settings_canWrite() ? Rotation.name(Rotation.get(this)) : getString(R.string.tile_perm_needed));
         t.setState(Tile.STATE_ACTIVE);
         t.updateTile();
     }

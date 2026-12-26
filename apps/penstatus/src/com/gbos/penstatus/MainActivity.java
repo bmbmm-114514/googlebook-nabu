@@ -138,7 +138,7 @@ public class MainActivity extends Activity {
 
         // details
         LinearLayout col = u.column();
-        col.addView(u.text("System update", 17, Ui.TEXT3, 500));
+        col.addView(u.text(ZhLoc.get(this, "System update"), 17, Ui.TEXT3, 500));
         title = u.text("", 48, Ui.TEXT, 620);
         col.addView(title, u.top(6));
         alert = u.text("", 17, Ui.CORAL, 520);
@@ -217,15 +217,18 @@ public class MainActivity extends Activity {
         int pc = 0;
         try { pc = Integer.parseInt(st.getProperty("progress", "0").trim()); } catch (Exception ignored) { }
 
+        boolean zh = ZhLoc.isZh(this);
         String patch = patchCached;
-        StringBuilder m = new StringBuilder("Googlebook OS " + installed + " for Xiaomi Pad 5 (nabu)");
-        if (!patch.isEmpty()) m.append("\nAndroid security update: ").append(patch);
-        if (when > 0) m.append("\nLast checked for update: ").append(DateUtils.getRelativeTimeSpanString(when));
+        StringBuilder m = new StringBuilder(zh
+                ? "适用于小米平板 5 (nabu) 的 Googlebook OS " + installed
+                : "Googlebook OS " + installed + " for Xiaomi Pad 5 (nabu)");
+        if (!patch.isEmpty()) m.append(zh ? "\nAndroid 安全更新：" : "\nAndroid security update: ").append(patch);
+        if (when > 0) m.append(zh ? "\n上次检查更新：" : "\nLast checked for update: ").append(DateUtils.getRelativeTimeSpanString(when));
 
-        String whatsNew = n.isEmpty() ? "This update brings the latest fixes and improvements for your tablet."
+        String whatsNew = n.isEmpty() ? ZhLoc.get(this, "This update brings the latest fixes and improvements for your tablet.")
                 : n + ".";
         String ch = UpdateChecker.channel(this);
-        channelChip.setText(UpdateChecker.channelName(ch));
+        channelChip.setText(ZhLoc.get(this, UpdateChecker.channelName(ch)));
         int[] tone = channelTone(ch);
         channelChip.setTextColor(tone[1]);
         channelChip.setBackground(u.round(tone[0], 100));
@@ -238,8 +241,8 @@ public class MainActivity extends Activity {
 
         if (working) {
             heroState(true, Ui.COOKIE, Ui.BLUE_C, R.drawable.ic_x_update, Ui.BLUE);
-            title.setText("Installing system update");
-            heroTitle.setText(ota.equals("verifying") ? "Finishing…" : "Downloading");
+            title.setText(ZhLoc.get(this, "Installing system update"));
+            heroTitle.setText(ZhLoc.get(this, ota.equals("verifying") ? "Finishing…" : "Downloading"));
             body.setText(whatsNew);
             ring.setIndeterminate(!ota.equals("downloading") || pc == 0);
             ring.setProgress(pc / 100f);
@@ -258,16 +261,17 @@ public class MainActivity extends Activity {
                 if (sampleAt == 0 || done < sampleBytes) { sampleAt = now; sampleBytes = done; }
                 else if (now - sampleAt > 10000) { speed = (done - sampleBytes) * 1000.0 / (now - sampleAt);
                     sampleAt = now; sampleBytes = done; }
-                String left = speed > 0 ? " · about " + minutes((total - done) / speed) + " left" : "";
-                if (parse(st.getProperty("retries")) > 0) left += "\nThe connection dropped: resuming the download…";
-                progressText.setText("Downloading and installing… " + pc + "%\n"
-                        + Formatter.formatShortFileSize(this, done) + " of "
+                String left = speed > 0 ? (zh ? " · 预计剩余约 " + minutes((total - done) / speed)
+                        : " · about " + minutes((total - done) / speed) + " left") : "";
+                if (parse(st.getProperty("retries")) > 0) left += zh ? "\n连接已中断，正在恢复下载…" : "\nThe connection dropped: resuming the download…";
+                progressText.setText((zh ? "正在下载并安装… " : "Downloading and installing… ") + pc + "%\n"
+                        + Formatter.formatShortFileSize(this, done) + (zh ? " / " : " of ")
                         + Formatter.formatShortFileSize(this, total) + left);
             } else
-            progressText.setText(ota.equals("verifying") ? "Finishing installation…"
-                    : pending || ota.equals("starting") ? "Starting…"
-                    : "Downloading and installing… " + pc + "%");
-            m.insert(0, "You can keep using your tablet while the update installs.\n\n");
+            progressText.setText(ota.equals("verifying") ? ZhLoc.get(this, "Finishing installation…")
+                    : pending || ota.equals("starting") ? ZhLoc.get(this, "Starting…")
+                    : (zh ? "正在下载并安装… " : "Downloading and installing… ") + pc + "%");
+            m.insert(0, zh ? "更新安装期间您可以继续正常使用平板。\n\n" : "You can keep using your tablet while the update installs.\n\n");
             primary.setVisibility(View.GONE);
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         } else if (ota.equals("done") && latest != null && (s.contains("installing")
@@ -278,10 +282,12 @@ public class MainActivity extends Activity {
             return;
         } else if (ota.equals("done")) {
             heroState(false, Ui.FLOWER, Ui.GREEN, R.drawable.ic_x_restart, Ui.GREEN_C);
-            heroTitle.setText("Ready to restart");
-            title.setText("Restart to finish installing");
+            heroTitle.setText(ZhLoc.get(this, "Ready to restart"));
+            title.setText(ZhLoc.get(this, "Restart to finish installing"));
             String target = s.getString("installing", latest);
-            body.setText("Googlebook OS " + target + " is installed. Your tablet will restart into this "
+            body.setText(zh
+                    ? "Googlebook OS " + target + " 已安装就绪。平板将重启进入该版本，首次启动耗时可能略长。"
+                    : "Googlebook OS " + target + " is installed. Your tablet will restart into this "
                     + "version; the first start takes a little longer.");
             set(primary, "Restart now", this::askRestart);
         } else if (ota.equals("error")) {
@@ -292,17 +298,19 @@ public class MainActivity extends Activity {
                     && st.getProperty("error", "").startsWith("The installation failed"))
                 s.edit().putString("inc_failed_for", s.getString("latest", "")).apply();
             heroState(false, Ui.BURST, Ui.CORAL, R.drawable.ic_x_warn, Ui.CORAL_C);
-            heroTitle.setText("Something went wrong");
-            title.setText("System update available");
+            heroTitle.setText(ZhLoc.get(this, "Something went wrong"));
+            title.setText(ZhLoc.get(this, "System update available"));
             alert.setVisibility(View.VISIBLE);
-            alert.setText("Something went wrong (" + st.getProperty("error", "unknown error")
+            alert.setText(zh
+                    ? "发生错误（" + st.getProperty("error", "未知错误") + "）。系统未被修改，请重试。"
+                    : "Something went wrong (" + st.getProperty("error", "unknown error")
                     + "). Nothing was changed. Try again.");
             body.setText(whatsNew);
             set(primary, "Try again", this::askInstall);
         } else if (newer) {
             heroState(false, Ui.BURST, Ui.YELLOW, R.drawable.ic_x_update, Ui.YELLOW_C);
             heroTitle.setText("Googlebook OS " + latest);
-            title.setText("System update available");
+            title.setText(ZhLoc.get(this, "System update available"));
             body.setText(whatsNew);
             issuesMode = 1;
             m.insert(0, "Googlebook OS " + latest
@@ -311,36 +319,43 @@ public class MainActivity extends Activity {
             set(secondary, "Check for update", this::checkNow);
         } else if (latest == null && err != null && err.startsWith("Nothing published")) {
             heroState(false, Ui.SOFT, Ui.S3, R.drawable.ic_x_info, Ui.TEXT2);
-            heroTitle.setText(UpdateChecker.channelName(ch));
-            title.setText("No versions in this channel yet");
-            body.setText(err + ". You'll be notified when one is available, or choose another channel.");
+            heroTitle.setText(ZhLoc.get(this, UpdateChecker.channelName(ch)));
+            title.setText(ZhLoc.get(this, "No versions in this channel yet"));
+            body.setText(zh
+                    ? "该通道尚未发布任何版本。有新版本时系统会通知您，或者您可以切换其他通道。"
+                    : err + ". You'll be notified when one is available, or choose another channel.");
             set(primary, "Check for update", this::checkNow);
         } else if (latest == null && err != null) {
             heroState(false, Ui.BURST, Ui.CORAL, R.drawable.ic_x_wifi, Ui.CORAL_C);
-            heroTitle.setText("Offline?");
-            title.setText("Couldn't check for updates");
+            heroTitle.setText(ZhLoc.get(this, "Offline?"));
+            title.setText(ZhLoc.get(this, "Couldn't check for updates"));
             alert.setVisibility(View.VISIBLE);
-            alert.setText(err + ". Check your internet connection and try again.");
+            alert.setText(zh
+                    ? ZhLoc.get(this, err) + "，请检查网络连接后重试。"
+                    : err + ". Check your internet connection and try again.");
             body.setText("");
             set(primary, "Try again", this::checkNow);
         } else if (latest != null && UpdateChecker.compare(latest, installed) < 0 && canOta) {
             // the chosen channel offers an OLDER version (e.g. Stable 0.4.22 while 0.4.26NT is installed)
-            String chName = UpdateChecker.channelName(ch);
+            String chName = ZhLoc.get(this, UpdateChecker.channelName(ch));
             heroState(false, Ui.CLOVER, Ui.PURPLE, R.drawable.ic_x_sparkle_fill, Ui.PURPLE_C);
             heroTitle.setText("Googlebook OS " + installed);
-            title.setText("You're ahead of the " + chName + " channel");
-            body.setText("Googlebook OS " + installed + " is newer than the latest " + chName + " version ("
+            title.setText(zh ? "当前版本领先于「" + chName + "」通道" : "You're ahead of the " + chName + " channel");
+            body.setText(zh
+                    ? "当前安装的 Googlebook OS " + installed + " 高于「" + chName + "」通道最新版本（"
+                    + latest + "）。当该通道发布更高版本时您将自动收到推送。\n\n您也可以立即回退至 " + latest + "，应用与文件均会保留。"
+                    : "Googlebook OS " + installed + " is newer than the latest " + chName + " version ("
                     + latest + "). You'll get the next " + chName + " version automatically when it's released.\n\n"
                     + "You can also go back to " + latest + " now: your apps and files are kept.");
             issuesMode = 2;
             set(primary, "Check for update", this::checkNow);
-            set(secondary, "Go back to " + latest, this::askInstall);
+            set(secondary, zh ? "回退至 " + latest : "Go back to " + latest, this::askInstall);
         } else {
             heroState(false, Ui.COOKIE, Ui.GREEN, R.drawable.ic_x_check, Ui.GREEN_C);
             heroTitle.setText("Googlebook OS " + installed);
-            title.setText("Your system is up to date");
+            title.setText(ZhLoc.get(this, "Your system is up to date"));
             boolean same = latest != null && latest.equals(installed);   // the issues list is about this version
-            body.setText(latest == null ? "Check for the latest version of Googlebook OS for your tablet." : "");
+            body.setText(latest == null ? ZhLoc.get(this, "Check for the latest version of Googlebook OS for your tablet.") : "");
             if (same) issuesMode = 2;
             set(primary, "Check for update", this::checkNow);
         }
@@ -362,7 +377,7 @@ public class MainActivity extends Activity {
     // ---------------------------------------------------------------- actions
     private void checkNow() {
         primary.setEnabled(false);
-        primary.setText("Checking…");
+        primary.setText(ZhLoc.get(this, "Checking…"));
         new Thread(() -> {
             UpdateChecker.check(this);
             runOnUiThread(() -> { primary.setEnabled(true); refresh(); });
@@ -370,6 +385,7 @@ public class MainActivity extends Activity {
     }
 
     private void askInstall() {
+        boolean zh = ZhLoc.isZh(this);
         SharedPreferences s = getSharedPreferences("updates", MODE_PRIVATE);
         String latest = s.getString("latest", ""), req = s.getString("ota_request", null);
         if (req == null) { showPcInstall(latest); return; }
@@ -378,20 +394,25 @@ public class MainActivity extends Activity {
         s.edit().putBoolean("last_inc", useInc(s)).putString("installing", latest).apply();
         final String chosen = req;
         String ch = s.getString("latest_channel", "stable");
-        String warn = ch.equals("untested") ? "This version has NOT been tested yet: it may not start or may "
-                + "have serious problems. Install it only if you can reinstall the tablet from a computer.\n\n"
-                : ch.equals("experimental") ? "This is an experimental version: it was tested briefly and may "
-                + "still have problems.\n\n" : "";
+        String warn = ch.equals("untested")
+                ? (zh ? "该版本尚未经过测试：可能无法启动或存在严重问题。仅在您可从电脑重装系统时再安装。\n\n"
+                : "This version has NOT been tested yet: it may not start or may have serious problems. Install it only if you can reinstall the tablet from a computer.\n\n")
+                : ch.equals("experimental")
+                ? (zh ? "这是实验版本：仅经过简要测试，可能仍存在问题。\n\n"
+                : "This is an experimental version: it was tested briefly and may still have problems.\n\n") : "";
         boolean back = UpdateChecker.compare(latest, installedCached == null ? UpdateChecker.installedVersion()
                 : installedCached) < 0;
-        if (back) warn = "This installs an OLDER version than the one you have. Your apps and files are kept, but "
-                + "features and fixes added after " + latest + " are removed.\n\n" + warn;
-        u.dialog((back ? "Go back to Googlebook OS " : "Install Googlebook OS ") + latest + "?",
-                warn + "The update (" + Formatter.formatShortFileSize(this, size) + ") is downloaded and "
+        if (back) warn = (zh
+                ? "此操作将安装比当前更旧的版本。您的应用和文件会保留，但 " + latest + " 之后新增的功能与修复将被移除。\n\n"
+                : "This installs an OLDER version than the one you have. Your apps and files are kept, but features and fixes added after " + latest + " are removed.\n\n") + warn;
+        u.dialog(zh ? ((back ? "回退到 Googlebook OS " : "安装 Googlebook OS ") + latest + "？")
+                        : ((back ? "Go back to Googlebook OS " : "Install Googlebook OS ") + latest + "?"),
+                zh ? (warn + "更新包（" + Formatter.formatShortFileSize(this, size) + "）将在后台下载并安装。期间您可继续使用平板，就绪后系统会提示重启。\n\n建议连接 Wi-Fi 并保持充电。您的应用和文件均会保留。" + issuesText(s, true))
+                        : (warn + "The update (" + Formatter.formatShortFileSize(this, size) + ") is downloaded and "
                         + "installed in the background. You can keep using your tablet; when it's ready you'll "
                         + "be asked to restart.\n\nUse Wi-Fi and keep the tablet charging. Your apps and "
-                        + "files are kept." + issuesText(s, true),
-                "Download and install", () -> startInstall(chosen), "Cancel", null);
+                        + "files are kept." + issuesText(s, true)),
+                ZhLoc.get(this, "Download and install"), () -> startInstall(chosen), ZhLoc.get(this, "Cancel"), null);
     }
 
     private void startInstall(String req) {
@@ -405,41 +426,50 @@ public class MainActivity extends Activity {
                 if (new File(otaDir(), "request").exists()) {
                     new File(otaDir(), "request").delete();
                     requestedAt = 0;
-                    dialog().setTitle("The update didn't start")
-                            .setMessage("The system updater didn't respond. Restart the tablet and try again.")
-                            .setPositiveButton("OK", null).show();
+                    dialog().setTitle(ZhLoc.get(this, "The update didn't start"))
+                            .setMessage(ZhLoc.get(this, "The system updater didn't respond. Restart the tablet and try again."))
+                            .setPositiveButton(ZhLoc.get(this, "OK"), null).show();
                     refresh();
                 }
             }, WAIT_MS);
             refresh();
         } catch (Exception e) {
-            dialog().setMessage("Could not start the update: " + e.getMessage())
-                    .setPositiveButton("OK", null).show();
+            dialog().setMessage((ZhLoc.isZh(this) ? "无法启动更新：" : "Could not start the update: ") + e.getMessage())
+                    .setPositiveButton(ZhLoc.get(this, "OK"), null).show();
         }
     }
 
     private void askRestart() {
-        u.dialog("Restart now?", "Your tablet restarts into the new version. Save your work first.", "Restart", () -> {
+        u.dialog(ZhLoc.get(this, "Restart now?"),
+                ZhLoc.get(this, "Your tablet restarts into the new version. Save your work first."),
+                ZhLoc.get(this, "Restart"), () -> {
             try { new File(otaDir(), "reboot").createNewFile(); } catch (Exception ignored) { }
-        }, "Later", null);
+        }, ZhLoc.get(this, "Later"), null);
     }
 
     private void showPcInstall(String latest) {
-        dialog().setTitle("Install Googlebook OS " + latest)
-                .setMessage("This version can't install updates by itself yet, so this one is installed from "
+        boolean zh = ZhLoc.isZh(this);
+        dialog().setTitle((zh ? "安装 Googlebook OS " : "Install Googlebook OS ") + latest)
+                .setMessage(zh
+                        ? "当前版本暂不支持平板端直接安装，请通过电脑进行更新（应用和文件会保留）：\n\n"
+                        + "1. 在电脑上使用 Chrome 或 Edge 从发布页下载版本 " + latest + " 的全部压缩包并解压到同一文件夹。\n"
+                        + "2. 打开 installer.html，选择 Update 并按步骤操作。\n\n"
+                        + "完成此步骤后，后续更新即可直接在平板端安装。"
+                        : "This version can't install updates by itself yet, so this one is installed from "
                         + "a computer (your apps and files are kept):\n\n"
                         + "1. On a PC with Chrome or Edge, download both zip files of version " + latest
                         + " from the release page and extract them into the same folder.\n"
                         + "2. Open installer.html, choose Update and follow the steps.\n\n"
                         + "After that, future updates install directly from the tablet.")
-                .setPositiveButton("Open release page", (d, w) ->
+                .setPositiveButton(ZhLoc.get(this, "Open release page"), (d, w) ->
                         startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(UpdateChecker.RELEASES))))
-                .setNegativeButton("Close", null)
+                .setNegativeButton(ZhLoc.get(this, "Close"), null)
                 .show();
     }
 
     /** Channel sheet: dark rounded card, one card per channel with its coloured badge; the current one outlined. */
     private void askChannel() {
+        boolean zh = ZhLoc.isZh(this);
         String cur = UpdateChecker.channel(this);
         android.app.Dialog d = new android.app.Dialog(this);
         d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
@@ -451,10 +481,12 @@ public class MainActivity extends Activity {
         bg.setColor(SURFACE);
         box.setBackground(bg);
         TextView h = text(24, TEXT, "google-sans", Typeface.NORMAL);
-        h.setText("Update channel");
+        h.setText(ZhLoc.get(this, "Update channel"));
         box.addView(h);
         TextView sub = text(14, TEXT2, "google-sans-text", Typeface.NORMAL);
-        sub.setText("Choose which versions of Googlebook OS this tablet receives. You can change it at any time: "
+        sub.setText(zh
+                ? "选择平板接收的 Googlebook OS 版本通道。您可以随时切换，即使切换通道也支持小体积增量更新。"
+                : "Choose which versions of Googlebook OS this tablet receives. You can change it at any time: "
                 + "updates stay small, even when you switch.");
         sub.setLineSpacing(0, 1.2f);
         box.addView(sub, margins(dp(8)));
@@ -474,7 +506,7 @@ public class MainActivity extends Activity {
             LinearLayout top = new LinearLayout(this);
             top.setGravity(Gravity.CENTER_VERTICAL);
             TextView name = text(17, TEXT, "google-sans", Typeface.NORMAL);
-            name.setText(o[0].equals("stable") ? "Stable" : o[0].equals("experimental") ? "Experimental" : "Not tested");
+            name.setText(ZhLoc.get(this, o[0].equals("stable") ? "Stable" : o[0].equals("experimental") ? "Experimental" : "Not tested"));
             top.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
             String tag = o[0].equals("stable") ? "x.y.z" : o[0].equals("experimental") ? "E" : "NT";
             top.addView(chip(tag, channelColor(o[0])));
@@ -487,7 +519,7 @@ public class MainActivity extends Activity {
             }
             card.addView(top);
             TextView desc = text(14, TEXT2, "google-sans-text", Typeface.NORMAL);
-            desc.setText(o[1]);
+            desc.setText(ZhLoc.get(this, o[1]));
             desc.setLineSpacing(0, 1.2f);
             card.addView(desc, margins(dp(4)));
             card.setOnClickListener(v -> {
@@ -503,7 +535,7 @@ public class MainActivity extends Activity {
         LinearLayout btns = new LinearLayout(this);
         btns.setGravity(Gravity.END);
         TextView cancel = button(false);
-        cancel.setText("Cancel");
+        cancel.setText(ZhLoc.get(this, "Cancel"));
         cancel.setOnClickListener(v -> d.dismiss());
         btns.addView(cancel);
         box.addView(btns, margins(dp(16)));
@@ -537,16 +569,16 @@ public class MainActivity extends Activity {
             org.json.JSONArray fixed = new org.json.JSONArray(s.getString("fixed", "[]"));
             org.json.JSONArray is = new org.json.JSONArray(s.getString("issues", "[]"));
             if (withFixed && fixed.length() > 0) {
-                issuesHeader("Fixed in this version");
-                for (int i = 0; i < fixed.length(); i++) issueRow("Fixed", Ui.GREEN_C, Ui.ON_GREEN_C, fixed.getJSONObject(i));
+                issuesHeader(ZhLoc.get(this, "Fixed in this version"));
+                for (int i = 0; i < fixed.length(); i++) issueRow(ZhLoc.get(this, "Fixed"), Ui.GREEN_C, Ui.ON_GREEN_C, fixed.getJSONObject(i));
                 u.regroup(curGroup);
             }
             if (is.length() > 0) {
-                issuesHeader("Known problems in this version");
+                issuesHeader(ZhLoc.get(this, "Known problems in this version"));
                 for (int i = 0; i < is.length(); i++) {
                     org.json.JSONObject o = is.getJSONObject(i);
                     String sev = o.optString("severity", "minor");
-                    issueRow(sev.equals("critical") ? "Serious" : sev.equals("major") ? "Important" : "Minor",
+                    issueRow(ZhLoc.get(this, sev.equals("critical") ? "Serious" : sev.equals("major") ? "Important" : "Minor"),
                             sev.equals("critical") ? Ui.CORAL_C : sev.equals("major") ? Ui.YELLOW_C : Ui.S3,
                             sev.equals("critical") ? Ui.ON_CORAL_C : sev.equals("major") ? Ui.ON_YELLOW_C : Ui.TEXT2, o);
                 }
@@ -647,8 +679,9 @@ public class MainActivity extends Activity {
         try { return Long.parseLong(v.trim()); } catch (Exception e) { return 0; }
     }
 
-    private static String minutes(double seconds) {
+    private String minutes(double seconds) {
         long m = Math.max(1, Math.round(seconds / 60));
+        if (ZhLoc.isZh(this)) return m + " 分钟";
         return m == 1 ? "1 minute" : m + " minutes";
     }
 
@@ -657,7 +690,7 @@ public class MainActivity extends Activity {
     }
 
     private void set(TextView b, String label, Runnable action) {
-        b.setText(label);
+        b.setText(ZhLoc.get(this, label));
         b.setVisibility(View.VISIBLE);
         if (b == primary) primaryAction = action; else secondaryAction = action;
     }

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.gbos.penstatus" android:versionCode="60" android:versionName="2.6.15">
+    package="com.gbos.penstatus" android:versionCode="62" android:versionName="2.6.17">
     <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="32" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -19,12 +19,16 @@
     <!-- server X del Terminale Linux: il loader di Termux:X11 (nel nostro processo) legge l'app com.termux.x11 -->
     <queries>
         <package android:name="com.termux.x11" />
+        <package android:name="com.resukisu.resukisu" />
+        <package android:name="com.droidspaces.app" />
+        <package android:name="com.anland.shell" />
+        <package android:name="com.anlandnext" />
     </queries>
     <uses-permission android:name="com.gbos.linuxwindows.BIND" />
     <!-- Cerchia e cerca dai pulsanti della penna (privilegiato: privapp-permissions-gbos.xml) -->
     <uses-permission android:name="android.permission.ACCESS_CONTEXTUAL_SEARCH" />
     <queries><package android:name="com.gbos.linuxwindows" /></queries>
-    <application android:label="Device helper" android:icon="@drawable/ic_launcher"
+    <application android:label="@string/app_device_helper" android:icon="@drawable/ic_launcher"
         android:networkSecurityConfig="@xml/network_security_config">
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter>
@@ -39,28 +43,28 @@
             <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/linux_keyboard" />
         </service>
-        <service android:name=".RotateTile" android:exported="true" android:label="Rotate"
+        <service android:name=".RotateTile" android:exported="true" android:label="@string/tile_rotate"
             android:icon="@drawable/ic_rotate"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
-        <service android:name=".AutoRotateTile" android:exported="true" android:label="Auto-rotate"
+        <service android:name=".AutoRotateTile" android:exported="true" android:label="@string/tile_auto_rotate"
             android:icon="@drawable/ic_rotate"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
-        <service android:name=".AutoBrightnessTile" android:exported="true" android:label="Auto-brightness"
+        <service android:name=".AutoBrightnessTile" android:exported="true" android:label="@string/tile_auto_brightness"
             android:icon="@drawable/ic_brightness_auto"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
-        <service android:name=".TorchTile" android:exported="true" android:label="Flashlight"
+        <service android:name=".TorchTile" android:exported="true" android:label="@string/tile_flashlight"
             android:icon="@drawable/ic_torch"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
@@ -182,7 +186,7 @@
         <receiver android:name=".LinuxApps$Changed" android:exported="false" />
         <activity android:name=".MainActivity" android:exported="true"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar" android:launchMode="singleTop"
-            android:label="Device helper">
+            android:label="@string/app_device_helper">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -190,14 +194,14 @@
         </activity>
         <!-- Impostazioni > Sistema > Aggiornamento di sistema: il nostro updater (priorità sopra quello di GMS, 1) -->
         <activity-alias android:name=".SystemUpdate" android:targetActivity="com.gbos.penstatus.MainActivity" android:exported="true"
-            android:label="System update">
+            android:label="@string/app_system_update">
             <intent-filter android:priority="10">
                 <action android:name="android.settings.SYSTEM_UPDATE_SETTINGS" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity-alias>
         <!-- voce "Settings for tablet" nella pagina principale delle Impostazioni -->
-        <activity android:name=".TabletSettingsActivity" android:exported="true" android:label="Settings for tablet"
+        <activity android:name=".TabletSettingsActivity" android:exported="true" android:label="@string/app_tablet_settings"
             android:icon="@drawable/ic_tablet" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
             <intent-filter>
                 <action android:name="com.android.settings.action.EXTRA_SETTINGS" />
@@ -205,12 +209,12 @@
             <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.homepage" />
             <meta-data android:name="com.android.settings.order" android:value="-50" />
             <meta-data android:name="com.android.settings.icon" android:resource="@drawable/ic_settings_tablet" />
-            <meta-data android:name="com.android.settings.summary" android:value="Display size, cover lock" />
+            <meta-data android:name="com.android.settings.summary" android:value="@string/app_tablet_settings_summary" />
         </activity>
         <!-- Setup di Googlebook OS al posto di quello di Google (HOME + SETUP_WIZARD, priorità sopra il 5 di Google).
              Alla fine imposta device_provisioned / user_setup_complete e si disattiva. -->
         <activity android:name=".SetupActivity" android:exported="true" android:excludeFromRecents="true"
-            android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen" android:label="Setup"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen" android:label="@string/app_setup"
             android:launchMode="singleTask"
             android:configChanges="locale|layoutDirection|density|fontScale|screenSize|smallestScreenSize|screenLayout|orientation|uiMode|keyboard|keyboardHidden|navigation">
             <intent-filter android:priority="10">
@@ -226,8 +230,25 @@
             android:exported="true" android:label="Setup preview" />
         <!-- "Bentornato" con le novità, una volta dopo ogni aggiornamento di sistema (al posto della vecchia WelcomeActivity) -->
         <activity-alias android:name=".WelcomeBack" android:targetActivity="com.gbos.penstatus.SetupActivity"
-            android:exported="false" android:label="Welcome back" />
+            android:exported="false" android:label="@string/app_welcome_back" />
         <activity android:name=".StartActivity" android:exported="true"
             android:theme="@android:style/Theme.NoDisplay" />
+        <!-- SAF DocumentsProvider: exposes Droidspaces Linux containers in Android Files sidebar -->
+        <provider
+            android:name="com.gbos.penstatus.DroidspacesDocumentsProvider"
+            android:authorities="com.gbos.devicehelper.droidspaces.documents"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
+        <!-- Dynamic FabricatedOverlay sync: auto-skins AnlandWayland AwlSlot01..16 with any Linux container app's real icon & name -->
+        <receiver android:name="com.gbos.penstatus.AnlandSlotSync$Receiver" android:exported="true">
+            <intent-filter>
+                <action android:name="com.gbos.devicehelper.SYNC_ANLAND_SLOTS" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

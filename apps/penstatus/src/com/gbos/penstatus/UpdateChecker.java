@@ -95,22 +95,26 @@ final class UpdateChecker {
             ed.apply();
             NotificationManager nm = c.getSystemService(NotificationManager.class);
             if (compare(latest, installed) <= 0) { nm.cancel(ID); return null; }
-            nm.createNotificationChannel(new NotificationChannel(CH, "System updates",
+            boolean zh = ZhLoc.isZh(c);
+            nm.createNotificationChannel(new NotificationChannel(CH, ZhLoc.get(c, "System updates"),
                     NotificationManager.IMPORTANCE_DEFAULT));
             PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE);
             PendingIntent install = PendingIntent.getActivity(c, 1, new Intent(c, MainActivity.class)
                     .putExtra(MainActivity.EXTRA_INSTALL, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                     PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            String chLabel = ch.equals("stable") ? "" : " (" + ZhLoc.get(c, channelName(ch)) + ")";
             nm.notify(ID, new Notification.Builder(c, CH).setSmallIcon(R.drawable.ic_update)
-                    .setContentTitle("Googlebook OS " + latest + " available"
-                            + (ch.equals("stable") ? "" : " (" + channelName(ch) + ")"))
-                    .setContentText("You have " + installed + (notes.isEmpty() ? "" : " · " + notes))
-                    .setStyle(new Notification.BigTextStyle().bigText("Installed: " + installed
-                            + "\nNew: " + latest + (notes.isEmpty() ? "" : "\n" + notes)
+                    .setContentTitle(zh ? "Googlebook OS " + latest + " 可供更新" + chLabel
+                            : "Googlebook OS " + latest + " available" + chLabel)
+                    .setContentText((zh ? "当前版本 " : "You have ") + installed + (notes.isEmpty() ? "" : " · " + notes))
+                    .setStyle(new Notification.BigTextStyle().bigText(zh
+                            ? "当前版本：" + installed + "\n最新版本：" + latest + (notes.isEmpty() ? "" : "\n" + notes)
+                            + "\n点击「安装」立即更新，您的应用和文件均会保留。"
+                            : "Installed: " + installed + "\nNew: " + latest + (notes.isEmpty() ? "" : "\n" + notes)
                             + "\nTap Install to update now. Your apps and files are kept."))
                     .setContentIntent(open).setAutoCancel(false)
-                    .addAction(new Notification.Action.Builder(null, "Install", install).build())
+                    .addAction(new Notification.Action.Builder(null, ZhLoc.get(c, "Install"), install).build())
                     .setOnlyAlertOnce(true).build());
             return null;
         } catch (Exception e) {           // offline, server unreachable, bad data: try again later

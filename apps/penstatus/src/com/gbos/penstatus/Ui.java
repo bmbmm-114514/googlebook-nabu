@@ -683,9 +683,11 @@ final class Ui {
         }
     }
 
-    /** English or Italian text by the device language (the other languages fall back to English). */
+    /** Localized text by device language (zh / it / en). */
     String t(String en, String it) {
-        return "it".equals(c.getResources().getConfiguration().getLocales().get(0).getLanguage()) ? it : en;
+        String lang = c.getResources().getConfiguration().getLocales().get(0).getLanguage();
+        if ("zh".equals(lang)) return ZhLoc.get(c, en);
+        return "it".equals(lang) ? it : en;
     }
 
     /** Row with a switch; tapping the whole row toggles it. */
