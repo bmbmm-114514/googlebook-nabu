@@ -1,7 +1,7 @@
 # Googlebook OS on Xiaomi Pad 5 (nabu) — Linux 6.18.39 移植项目现状记录
 
-> 更新时间：2026-12-27 01:12 (+08:00)  
-> 当前状态：**最终固化版 `6.18.39-4k-android17-20261227-bm` 全套刷机镜像（`boot.img` / `boot-6.18.39-lkm.img` / `vendor_boot.img` / `super.img`）已全部编译打包就绪！已包含：900E 运行期彻底根修、20W PD 18W 稳充 + LN8000 仅限 PPS 开启、`uvc_video` freezable + `hung_task_panic=0`、开机登录页 User 0 横屏锁定、高清无底部小字 2560×1600 开机动画、`gbos-torch.sh` 刷屏清理、最新版 `GbosPenStatus.apk` v2.6.17（MapleMono-NF-CN 字体 + 自动非 root 用户 `gbos-ds-pty`）与 Anland 6（`AnlandShell` + `AnlandWayland`）内置固化。源码已开源至 GitHub。**
+> 更新时间：2026-12-27 01:21 (+08:00)  
+> 当前状态：**最终固化版 `6.18.39-4k-android17-20261227-bm #9`（`boot-6.18.39-lkm.img` / `vendor_boot.img` / `super.img`）已无损刷入 B 槽并实机点亮验通！全部核心修复、高清去小字开机动画、User 0 登录页横屏锁定、MapleMono-NF-CN 魔改终端与 Anland 6 均已固化生效，两套源码仓库已开源至 GitHub。**
 
 ---
 
